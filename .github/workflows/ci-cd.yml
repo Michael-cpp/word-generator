@@ -49,7 +49,7 @@ jobs:
         run: |
           rsync -rlptz --delete -e "ssh -i ~/.ssh/id_deploy" \
             --exclude .git/ --exclude __pycache__/ \
-            --exclude /.env --exclude /data/users.json --exclude /data/words.csv \
+            --exclude /.env --exclude /data/users.json \
             ./ "$TARGET:word-generator/"
 
       - name: Restart
