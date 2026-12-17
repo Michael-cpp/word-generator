@@ -27,11 +27,17 @@ jobs:
       - name: Lint
         run: pipx run ruff check --isolated --select E9,F63,F7,F82 .
 
+  # Copies the code to the server over SSH, so the server needs no access to GitHub.
+  # .env and the bot's data files exist only on the server and are never touched.
   deploy:
     needs: check
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    env:
+      TARGET: ${{ secrets.LIGHTSAIL_USER }}@${{ secrets.LIGHTSAIL_HOST }}
     steps:
+      - uses: actions/checkout@v7
+
       - name: Configure SSH
         run: |
           mkdir -p ~/.ssh
@@ -39,13 +45,18 @@ jobs:
           echo "${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_deploy ~/.ssh/known_hosts
 
-      - name: Deploy
+      - name: Copy files
         run: |
-          ssh -i ~/.ssh/id_deploy "${{ secrets.LIGHTSAIL_USER }}@${{ secrets.LIGHTSAIL_HOST }}" bash -s <<'EOF'
+          rsync -rlptz --delete -e "ssh -i ~/.ssh/id_deploy" \
+            --exclude .git/ --exclude __pycache__/ \
+            --exclude /.env --exclude /data/users.json --exclude /data/words.csv \
+            ./ "$TARGET:word-generator/"
+
+      - name: Restart
+        run: |
+          ssh -i ~/.ssh/id_deploy "$TARGET" bash -s <<'EOF'
           set -euo pipefail
           cd ~/word-generator
-          git fetch origin main
-          git reset --hard origin/main
           sudo docker compose up -d --force-recreate --remove-orphans
           sudo docker compose ps
           EOF
