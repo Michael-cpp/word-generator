@@ -1,6 +1,7 @@
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import ApplicationBuilder, CommandHandler, CallbackQueryHandler, ContextTypes
 from utils import get_word_message, load_users
+import hard_words
 
 import os
 
@@ -39,6 +40,8 @@ async def handle_button(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 def main():
+    # Build the word list before taking requests, so the first click doesn't wait for it.
+    hard_words.load()
     app = ApplicationBuilder().token(BOT_TOKEN).build()
     app.add_handler(CommandHandler("start", start))
     app.add_handler(CallbackQueryHandler(handle_button))

@@ -3,30 +3,13 @@ import os
 import requests
 from deep_translator import LingueeTranslator
 from deep_translator.exceptions import BaseError
-import pymorphy3
 
-ASSOCI_API = "https://associ.ru/api/v1/play"
+from hard_words import random_hard_word
+
 GOOGLE_TRANSLATE_API = "https://translate.googleapis.com/translate_a/single"
 USERS_FILE = '/app/data/users.json'
 
 linguee = LingueeTranslator(source="russian", target="english")
-morph = pymorphy3.MorphAnalyzer()
-
-def get_random_russian_word() -> str:
-    try:
-        response = requests.post(
-            ASSOCI_API,
-            json={"lang_code": "ru"},
-            timeout=5
-        )
-        response.raise_for_status()
-        data = response.json()
-        ru_word = data.get("new", {}).get("word")
-        if not isinstance(ru_word, str):
-            print(f"Unexpected API response: {data}")
-        return ru_word
-    except requests.RequestException as e:
-        print("Random word service unavailable")
 
 
 def translate_with_google(word: str) -> str:
@@ -53,15 +36,11 @@ def translate_ru_to_en(word: str) -> str:
 
 
 def get_word_message() -> str:
-    ru_word = get_random_russian_word()
-
-    # normalize word form (important!)
-    ru_normalized = morph.parse(ru_word)[0].normal_form
-
-    en_translation = translate_ru_to_en(ru_normalized)
+    ru_word = random_hard_word()
+    en_translation = translate_ru_to_en(ru_word)
 
     return (
-        f"📖 {ru_normalized}\n"
+        f"📖 {ru_word}\n"
         f"🇬🇧 {en_translation or 'translation unavailable'}"
     )
 

@@ -31,7 +31,9 @@ async def send_daily_word():
 
 async def main():
     print("Starting daily word scheduler...")
-    
+    # The word list is built on the first send, not now, so this bot and the
+    # interactive bot don't both build it at the same time after a restart.
+
     # Initialize scheduler
     scheduler = AsyncIOScheduler()
     scheduler.add_job(send_daily_word, 'cron', hour=9)

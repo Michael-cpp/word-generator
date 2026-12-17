@@ -1,12 +1,12 @@
 # Word Generator Bot 📚
 
-A Telegram bot that helps users learn vocabulary by providing random words with their English descriptions. The bot operates in two modes: interactive word generation and daily scheduled word delivery.
+A Telegram bot for English speakers learning Russian: it sends hard Russian words with their English translation. The bot operates in two modes: interactive word generation and daily scheduled word delivery.
 
 ## Features
 
 - 🎯 **Interactive Mode**: Generate words on-demand with a simple button click
 - ⏰ **Daily Delivery**: Automatic daily word delivery to subscribed users
-- 📖 **Rich Content**: Each word comes with the translation
+- 📖 **Hard words**: Advanced nouns, verbs and adjectives, each with its English translation
 - 👥 **User Management**: Automatic user registration and management
 - 🐳 **Docker Support**: Easy deployment with Docker Compose
 
@@ -15,11 +15,12 @@ A Telegram bot that helps users learn vocabulary by providing random words with 
 ```
 word-generator/
 ├── data/
-│   ├── words.csv          # Words with English descriptions
-│   └── users.json         # Registered user chat IDs
+│   └── users.json         # Chat IDs allowed to use the bot (server only)
 ├── daily_sender_bot.py    # Scheduled daily word delivery bot
 ├── interactive_bot.py     # Interactive word generation bot
-├── utils.py              # Shared utility functions
+├── hard_words.py         # Builds the list of hard words
+├── utils.py              # Translation and user list
+├── broadcast.py          # One-off message to all users
 ├── docker-compose.yml    # Docker deployment configuration
 └── README.md             # This file
 ```
@@ -28,18 +29,32 @@ word-generator/
 
 ### Interactive Bot (`interactive_bot.py`)
 - Provides on-demand word generation via Telegram inline buttons
-- Automatically registers new users
-- Allows unlimited word requests until the dataset is exhausted
+- Only answers chats listed in `data/users.json`
 
 ### Daily Sender Bot (`daily_sender_bot.py`)
 - Sends one random word daily to all registered users
 - Scheduled to run at 9 AM (configurable)
-- Continues until all words are consumed
 
 ### Utilities (`utils.py`)
-- `pop_random_word()`: Randomly generates a word
-- `save_user()`: Registers new users
-- `load_users()`: Retrieves list of registered users
+- `get_word_message()`: Picks a hard word and translates it (Google Translate, with Linguee as a fallback)
+- `load_users()`: Reads the chat IDs from `data/users.json`
+
+### Hard words (`hard_words.py`)
+The words are not stored in files. When a bot starts, it builds the list in memory from
+[wordfreq](https://github.com/rspeer/wordfreq)'s Russian frequency data:
+
+1. Every word form (идти, иду, шёл…) is grouped under its dictionary form with pymorphy3.
+2. Dictionary forms are ranked by how common they are. Ranks 5,000–20,000 count as hard:
+   real words that learners rarely meet yet.
+3. Names, places, abbreviations, slang, swear words and adjectives made from place names
+   (азовский) are left out.
+
+Each word picked is a noun, a verb or an adjective with equal chance. Building the list
+takes about 20 seconds and runs in a separate process, so its memory is freed afterwards.
+The interactive bot builds it at start-up; the daily bot builds it before its first send.
+
+Word frequencies come from wordfreq, whose data is licensed
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 ### Broadcast (`broadcast.py`)
 Sends a one-off message to all users in `data/users.json`. Run it inside the bot container on the server:
@@ -84,8 +99,8 @@ sudo docker exec -w /app word_bot_interactive python broadcast.py "Message text"
 
 ### Example Word Format
 ```
-📖 анализировать
-To analyze
+📖 оправдываться
+🇬🇧 make excuses
 ```
 
 ## License
