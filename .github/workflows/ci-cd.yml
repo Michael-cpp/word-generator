@@ -45,18 +45,15 @@ jobs:
           echo "${{ secrets.LIGHTSAIL_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/id_deploy ~/.ssh/known_hosts
 
+      # The deploy key may only upload into ~/word-generator on the server (write-only)
+      # and ask for a restart. Paths are relative to that folder.
       - name: Copy files
         run: |
           rsync -rlptz --delete -e "ssh -i ~/.ssh/id_deploy" \
             --exclude .git/ --exclude __pycache__/ \
             --exclude /.env --exclude /data/users.json \
-            ./ "$TARGET:word-generator/"
+            ./ "$TARGET:"
 
+      # On the server: check docker-compose.yml, then recreate the bot containers.
       - name: Restart
-        run: |
-          ssh -i ~/.ssh/id_deploy "$TARGET" bash -s <<'EOF'
-          set -euo pipefail
-          cd ~/word-generator
-          sudo docker compose up -d --force-recreate --remove-orphans
-          sudo docker compose ps
-          EOF
+        run: ssh -i ~/.ssh/id_deploy "$TARGET" restart
